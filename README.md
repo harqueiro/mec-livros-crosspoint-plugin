@@ -1,4 +1,4 @@
-# mec-livros-crosspoint-plugin
+# Mec Livros Crosspoint Plugin
 MEC Livros — CrossPoint X4 é um plugin web para o firmware CrossPoint do leitor Xteink X4 que permite pesquisar o acervo da biblioteca digital MEC Livros, gerenciar empréstimos e baixar livros em EPUB diretamente para o cartão SD do aparelho pelo navegador (em File Transfer → Plugins).
 
 Principais funcionalidades
