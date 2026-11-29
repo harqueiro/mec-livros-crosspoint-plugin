@@ -1,7 +1,7 @@
 {
   "name": "mec-livros",
   "title": "MEC Livros",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "description": "Plugin web do MEC Livros para CrossPoint X4 (File Transfer -> Plugins).",
   "author": "harqueiro",
   "entry": "plugin.js",
