@@ -2,7 +2,7 @@
   "use strict";
 
   var ORIGIN = "https://meclivros.mec.gov.br";
-  var DEFAULT_PAGE_SIZE = 8;
+  var DEFAULT_PAGE_SIZE = 6;
   var TEXT_CONCURRENCY = 1;
 
   function node(tag, attrs, value) {
@@ -487,43 +487,56 @@
       searchPage: 1,
       searchQuery: "",
       searchLoading: false,
-      activeTab: "all", // "all" | "pd" | "rentals"
+      searchMode: "all", // "all" | "title" | "author"
+      sortBy: "relevance", // "relevance" | "title" | "author"
+      activeTab: "all", // "all" | "pd" | "saved_pd" | "rentals"
       recentQueries: [],
+      savedPublicBooks: [],
+      sdFiles: {},
       configLoaded: false,
       busy: false,
       cancelRequested: false
     };
 
     var style = node("style", null, [
-      ".mec-wrap{padding:12px;font-family:system-ui,-apple-system,sans-serif;max-width:880px;color:#18181b}",
-      ".mec-card{border:1px solid #e4e4e7;border-radius:10px;padding:14px;margin-bottom:12px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)}",
+      ".mec-wrap{padding:14px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:960px;margin:0 auto;color:#0f172a}",
+      ".mec-card{border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:14px;background:#ffffff;box-shadow:0 2px 6px rgba(15,23,42,.05)}",
+      ".mec-hero{background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#f8fafc;border:none}",
+      ".mec-hero .mec-muted{color:#cbd5e1}",
       ".mec-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
-      ".mec-input{box-sizing:border-box;padding:9px 12px;border:1px solid #d4d4d8;border-radius:8px;font-size:14px;outline:none}",
-      ".mec-input:focus{border-color:#18181b}",
-      ".mec-btn{padding:8px 14px;border:1px solid #18181b;border-radius:8px;background:#18181b;color:#fff;cursor:pointer;font-size:13px;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;gap:6px}",
-      ".mec-btn.sec{background:#f4f4f5;color:#18181b;border-color:#d4d4d8}",
-      ".mec-btn.warn{background:#991b1b;border-color:#7f1d1d}",
-      ".mec-btn.sm{padding:5px 10px;font-size:12px}",
+      ".mec-input,.mec-select{box-sizing:border-box;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;outline:none;background:#fff;color:#0f172a}",
+      ".mec-input:focus,.mec-select:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12)}",
+      ".mec-btn{padding:8px 14px;border:1px solid #0f172a;border-radius:10px;background:#0f172a;color:#fff;cursor:pointer;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:background .15s,transform .05s}",
+      ".mec-btn:hover{background:#1e293b}",
+      ".mec-btn.sec{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}",
+      ".mec-btn.sec:hover{background:#f1f5f9}",
+      ".mec-btn.warn{background:#b91c1c;border-color:#991b1b}",
+      ".mec-btn.sm{padding:6px 11px;font-size:12px;border-radius:8px}",
       ".mec-btn:disabled{opacity:.5;cursor:not-allowed}",
-      ".mec-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}",
-      ".mec-tab{padding:7px 12px;border-radius:999px;border:1px solid #d4d4d8;background:#fff;color:#3f3f46;font-size:13px;font-weight:500;cursor:pointer}",
-      ".mec-tab.active{background:#18181b;color:#fff;border-color:#18181b}",
-      ".mec-chip{padding:4px 10px;border-radius:999px;background:#f4f4f5;border:1px solid #e4e4e7;font-size:12px;color:#3f3f46;cursor:pointer}",
-      ".mec-chip:hover{background:#e4e4e7}",
-      ".mec-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;margin-right:6px}",
+      ".mec-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:10px}",
+      ".mec-tab{padding:7px 14px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}",
+      ".mec-tab.active{background:#0f172a;color:#fff;border-color:#0f172a}",
+      ".mec-chip{padding:5px 11px;border-radius:999px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:12px;color:#334155;cursor:pointer;transition:background .15s}",
+      ".mec-chip:hover{background:#e2e8f0}",
+      ".mec-chip.cat{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}",
+      ".mec-chip.cat:hover{background:#dbeafe}",
+      ".mec-badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;margin-right:6px;margin-bottom:2px}",
       ".mec-badge.pd{background:#dcfce7;color:#166534}",
       ".mec-badge.loan{background:#dbeafe;color:#1e40af}",
       ".mec-badge.demo{background:#fef3c7;color:#92400e}",
       ".mec-badge.exp{background:#fee2e2;color:#991b1b}",
-      ".mec-book{display:flex;gap:12px;border-top:1px solid #f4f4f5;padding:12px 0;align-items:flex-start}",
-      ".mec-book:first-child{border-top:none}",
-      ".mec-cover{width:52px;height:76px;border-radius:6px;object-fit:cover;background:#f4f4f5;border:1px solid #e4e4e7;flex-shrink:0}",
+      ".mec-badge.x4{background:#f3e8ff;color:#6b21a8}",
+      ".mec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}",
+      ".mec-book{display:flex;gap:14px;border:1px solid #e2e8f0;border-radius:12px;padding:12px;align-items:flex-start;background:#fafafa;transition:box-shadow .15s,border-color .15s}",
+      ".mec-book:hover{border-color:#cbd5e1;box-shadow:0 4px 12px rgba(15,23,42,.06);background:#fff}",
+      ".mec-cover{width:64px;height:94px;border-radius:8px;object-fit:cover;background:linear-gradient(135deg,#e2e8f0,#f1f5f9);border:1px solid #cbd5e1;flex-shrink:0;box-shadow:0 2px 5px rgba(0,0,0,.08)}",
       ".mec-book-body{flex:1;min-width:0}",
-      ".mec-muted{color:#52525b;font-size:13px}",
-      ".mec-progress{width:100%;height:10px;background:#e4e4e7;border-radius:6px;overflow:hidden;margin-top:8px;display:none}",
-      ".mec-progress-bar{height:100%;width:0%;background:#18181b;transition:width .15s}",
-      ".mec-search-wrap{position:relative;flex:1;min-width:200px;display:flex;align-items:center}",
-      ".mec-clear{position:absolute;right:8px;background:none;border:none;font-size:16px;color:#71717a;cursor:pointer;padding:2px 6px;display:none}"
+      ".mec-muted{color:#475569;font-size:13px}",
+      ".mec-progress{width:100%;height:10px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin-top:8px;display:none}",
+      ".mec-progress-bar{height:100%;width:0%;background:#2563eb;transition:width .15s}",
+      ".mec-search-wrap{position:relative;flex:1;min-width:220px;display:flex;align-items:center}",
+      ".mec-clear{position:absolute;right:8px;background:none;border:none;font-size:16px;color:#64748b;cursor:pointer;padding:2px 6px;display:none}",
+      "@media(max-width:540px){.mec-grid{grid-template-columns:1fr}.mec-cover{width:54px;height:80px}}"
     ].join(""));
     container.appendChild(style);
 
@@ -531,7 +544,7 @@
     container.appendChild(wrap);
 
     // Header
-    var header = node("div", { class: "mec-card" });
+    var header = node("div", { class: "mec-card mec-hero" });
     var hRow = node("div", { class: "mec-row", style: "justify-content:space-between;margin-bottom:6px" });
     hRow.appendChild(node("h2", { style: "margin:0;font-size:18px" }, "MEC Livros"));
     var hBtns = node("div", { class: "mec-row" });
@@ -647,14 +660,21 @@
     var tabsEl = node("div", { class: "mec-tabs" });
     var tabAll = node("button", { type: "button", class: "mec-tab active" }, "Todos os Livros");
     var tabPd = node("button", { type: "button", class: "mec-tab" }, "Domínio Público");
+    var tabSavedPd = node("button", { type: "button", class: "mec-tab" }, "Públicos Salvos (0)");
     var tabRentals = node("button", { type: "button", class: "mec-tab" }, "Meus Empréstimos (0)");
     tabsEl.appendChild(tabAll);
     tabsEl.appendChild(tabPd);
+    tabsEl.appendChild(tabSavedPd);
     tabsEl.appendChild(tabRentals);
     mainCard.appendChild(tabsEl);
 
     var searchBoxEl = node("div");
     var searchForm = node("div", { class: "mec-row", style: "margin-bottom:8px" });
+    var searchModeSel = node("select", { class: "mec-select", title: "Modo de pesquisa" });
+    searchModeSel.appendChild(node("option", { value: "all" }, "Tudo"));
+    searchModeSel.appendChild(node("option", { value: "title" }, "Por Título"));
+    searchModeSel.appendChild(node("option", { value: "author" }, "Por Autor"));
+
     var searchInputWrap = node("div", { class: "mec-search-wrap" });
     var searchInput = node("input", {
       type: "text",
@@ -665,16 +685,39 @@
     var clearSearchBtn = node("button", { type: "button", class: "mec-clear", title: "Limpar" }, "×");
     searchInputWrap.appendChild(searchInput);
     searchInputWrap.appendChild(clearSearchBtn);
+
+    var sortSel = node("select", { class: "mec-select", title: "Ordenar resultados" });
+    sortSel.appendChild(node("option", { value: "relevance" }, "Relevância"));
+    sortSel.appendChild(node("option", { value: "title" }, "Título (A-Z)"));
+    sortSel.appendChild(node("option", { value: "author" }, "Autor (A-Z)"));
+
     var searchBtn = node("button", { type: "button", class: "mec-btn" }, "Pesquisar");
+    searchForm.appendChild(searchModeSel);
     searchForm.appendChild(searchInputWrap);
+    searchForm.appendChild(sortSel);
     searchForm.appendChild(searchBtn);
     searchBoxEl.appendChild(searchForm);
 
-    var recentRow = node("div", { class: "mec-row", style: "margin-bottom:8px" });
+    var catRow = node("div", { class: "mec-row", style: "margin-bottom:6px" });
+    catRow.appendChild(node("span", { class: "mec-muted", style: "font-size:12px" }, "Temas:"));
+    ["Literatura Brasileira", "Clássicos", "Ficção", "Filosofia", "História", "Poesia", "Infantil", "Ciências"].forEach(function (cat) {
+      var cBtn = node("button", { type: "button", class: "mec-chip cat" }, cat);
+      cBtn.addEventListener("click", function () {
+        state.searchMode = "all";
+        searchModeSel.value = "all";
+        searchInput.value = cat;
+        clearSearchBtn.style.display = "block";
+        runSearch(1);
+      });
+      catRow.appendChild(cBtn);
+    });
+    searchBoxEl.appendChild(catRow);
+
+    var recentRow = node("div", { class: "mec-row", style: "margin-bottom:10px" });
     searchBoxEl.appendChild(recentRow);
     mainCard.appendChild(searchBoxEl);
 
-    var listEl = node("div");
+    var listEl = node("div", { class: "mec-grid" });
     mainCard.appendChild(listEl);
     var pagerEl = node("div", { class: "mec-row", style: "justify-content:space-between;margin-top:10px" });
     mainCard.appendChild(pagerEl);
@@ -744,6 +787,75 @@
       }
     }
 
+    var LS_PUB_KEY = "mec_livros_pub_v1";
+
+    async function savePublicBooksList() {
+      try {
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem(LS_PUB_KEY, JSON.stringify(state.savedPublicBooks));
+        }
+      } catch (e) {}
+      try {
+        await api.writeFile(api.dir + "/public_books.json", b64EncodeStr(JSON.stringify(state.savedPublicBooks)));
+      } catch (e2) {}
+    }
+
+    async function loadPublicBooksList() {
+      var list = null;
+      try {
+        var res = await fetch("/download?path=" + encodeURIComponent(api.dir + "/public_books.json"));
+        if (res.ok) list = await res.json();
+      } catch (e) {}
+      if (!Array.isArray(list)) {
+        try {
+          if (typeof localStorage !== "undefined") {
+            var raw = localStorage.getItem(LS_PUB_KEY);
+            if (raw) list = JSON.parse(raw);
+          }
+        } catch (e2) {}
+      }
+      state.savedPublicBooks = Array.isArray(list) ? list : [];
+    }
+
+    async function recordPublicBookAccess(book, savedPath) {
+      if (!book || !book.id) return;
+      var idStr = String(book.id);
+      var entry = {
+        id: idStr,
+        title: normalizeTitle(book),
+        author: normalizeAuthor(book),
+        cover: getBookCover(book),
+        description: getBookDescription(book),
+        isPublicDomain: true,
+        savedPath: savedPath || "",
+        openedAt: Date.now()
+      };
+      var existing = state.savedPublicBooks.find(function (x) { return String(x.id) === idStr; });
+      if (existing && !entry.savedPath && existing.savedPath) entry.savedPath = existing.savedPath;
+      if (existing && !entry.cover && existing.cover) entry.cover = existing.cover;
+      if (existing && !entry.description && existing.description) entry.description = existing.description;
+      state.savedPublicBooks = [entry].concat(
+        state.savedPublicBooks.filter(function (x) { return String(x.id) !== idStr; })
+      ).slice(0, 60);
+      await savePublicBooksList();
+    }
+
+    async function refreshSdFilesList() {
+      try {
+        var res = await fetch("/api/files?path=" + encodeURIComponent(state.destDir || "/Books"));
+        if (!res.ok) return;
+        var items = await res.json();
+        if (!Array.isArray(items)) return;
+        var map = {};
+        items.forEach(function (it) {
+          if (it && !it.isDirectory && it.name) {
+            map[String(it.name).toLowerCase()] = true;
+          }
+        });
+        state.sdFiles = map;
+      } catch (e) {}
+    }
+
     function applyCfgObj(cfg) {
       if (!cfg || typeof cfg !== "object") return;
       if (cfg.token) state.token = String(cfg.token);
@@ -756,16 +868,24 @@
     }
 
     async function loadConfig() {
-      state.destDir = await detectBooksDir();
       var sdReadOk = false;
-      try {
-        var res = await fetch("/download?path=" + encodeURIComponent(api.dir + "/config.json"));
-        if (res.ok) {
-          var cfg = await res.json();
-          applyCfgObj(cfg);
-          sdReadOk = true;
-        }
-      } catch (e) {}
+      var lsCfg = loadLocalBackup();
+      if (lsCfg) {
+        applyCfgObj(lsCfg);
+      }
+      if (!state.token) {
+        try {
+          var res = await fetch("/download?path=" + encodeURIComponent(api.dir + "/config.json"));
+          if (res.ok) {
+            var cfg = await res.json();
+            applyCfgObj(cfg);
+            sdReadOk = true;
+          }
+        } catch (e) {}
+      }
+      if (!lsCfg || !lsCfg.destDir) {
+        state.destDir = await detectBooksDir();
+      }
       if (!state.token) {
         try {
           var tRes = await fetch("/download?path=" + encodeURIComponent(api.dir + "/token.json"));
@@ -1266,6 +1386,10 @@
           }
         }
 
+        if (confirmedPd || mode === "public_domain") {
+          await recordPublicBookAccess(book, savedPath);
+        }
+        await refreshSdFilesList();
         var secs = ((Date.now() - tStart) / 1000).toFixed(1);
         setStatus("Concluído em " + secs + "s! Salvo em " + savedPath, 100);
       } catch (err) {
@@ -1499,15 +1623,22 @@
       body.appendChild(node("div", { style: "font-weight:600;font-size:15px" }, title));
       body.appendChild(node("div", { class: "mec-muted", style: "margin-bottom:4px" }, author));
 
+      var expectedFull = buildBookFilename(title, author, false).toLowerCase();
+      var onX4 = !!state.sdFiles[expectedFull];
+      var isSavedPd = state.savedPublicBooks.some(function (x) { return String(x.id) === String(b.id); });
+
       var badges = node("div", { style: "margin-bottom:6px" });
       if (pd && !isRentalTab) {
-        badges.appendChild(node("span", { class: "mec-badge pd" }, "Domínio Público • Download livre"));
+        badges.appendChild(node("span", { class: "mec-badge pd" }, "Domínio Público • Livre"));
       } else if (rental) {
         badges.appendChild(node("span", { class: "mec-badge " + (expired ? "exp" : "loan") },
           (expired ? "Expirado: " : "Emprestado até ") + formatDatePtBr(expSec)
         ));
       } else {
-        badges.appendChild(node("span", { class: "mec-badge demo" }, "Sem empréstimo • Amostra grátis"));
+        badges.appendChild(node("span", { class: "mec-badge demo" }, "Sem empréstimo • Amostra"));
+      }
+      if (onX4) {
+        badges.appendChild(node("span", { class: "mec-badge x4" }, "Já no X4"));
       }
       body.appendChild(badges);
 
@@ -1515,15 +1646,42 @@
         var det = node("details", { style: "margin-bottom:6px" });
         det.appendChild(node("summary", { class: "mec-muted", style: "cursor:pointer;font-size:12px" }, "Ver sinopse"));
         det.appendChild(node("p", { class: "mec-muted", style: "margin:4px 0;font-size:12px" }, desc));
+        det.addEventListener("toggle", function () {
+          if (det.open && pd) {
+            recordPublicBookAccess(b, "").then(function () {
+              tabSavedPd.textContent = "Públicos Salvos (" + state.savedPublicBooks.length + ")";
+            });
+          }
+        });
         body.appendChild(det);
       }
 
       var actions = node("div", { class: "mec-row" });
       if (pd && !isRentalTab) {
-        var pdBtn = node("button", { type: "button", class: "mec-btn sm" }, "Baixar EPUB completo");
+        var pdBtn = node("button", { type: "button", class: "mec-btn sm" }, onX4 ? "Baixar novamente" : "Baixar EPUB completo");
         pdBtn.disabled = state.busy;
         pdBtn.addEventListener("click", function () { downloadAndSaveBook(b, "public_domain", null); });
         actions.appendChild(pdBtn);
+
+        if (state.activeTab === "saved_pd") {
+          var remBtn = node("button", { type: "button", class: "mec-btn sec sm" }, "Remover");
+          remBtn.disabled = state.busy;
+          remBtn.addEventListener("click", async function () {
+            state.savedPublicBooks = state.savedPublicBooks.filter(function (x) { return String(x.id) !== String(b.id); });
+            await savePublicBooksList();
+            renderAll();
+          });
+          actions.appendChild(remBtn);
+        } else if (!isSavedPd) {
+          var pinBtn = node("button", { type: "button", class: "mec-btn sec sm" }, "Salvar acesso");
+          pinBtn.disabled = state.busy;
+          pinBtn.addEventListener("click", async function () {
+            await recordPublicBookAccess(b, "");
+            setStatus("\"" + title + "\" salvo em Públicos Salvos.");
+            renderAll();
+          });
+          actions.appendChild(pinBtn);
+        }
       } else if (rental) {
         var fullBtn = node("button", { type: "button", class: "mec-btn sm" }, "Baixar EPUB completo");
         fullBtn.disabled = state.busy || !!expired;
@@ -1574,17 +1732,64 @@
       return row;
     }
 
+    async function scanMorePublicDomain() {
+      if (state.busy) return;
+      state.searchLoading = true;
+      renderAll();
+      var found = state.searchResults.filter(function (b) { return isPublicDomainBook(b, null); });
+      var seen = {};
+      found.forEach(function (b) { seen[String(b.id)] = true; });
+      var page = state.searchPage;
+      try {
+        for (var step = 0; step < 3 && found.length < 8; step++) {
+          page++;
+          setStatus("Procurando obras de domínio público (página " + page + ")...", 20 + step * 25);
+          var q = encodeURIComponent(state.searchQuery || "");
+          var data = await mecApi("GET", "/api/backend/books/search?query=" + q + "&page=" + page + "&limit=" + DEFAULT_PAGE_SIZE, null, true);
+          var books = Array.isArray(data) ? data : (data && (data.books || data.items || data.results || data.data)) || [];
+          if (!books.length) break;
+          books.forEach(function (b) {
+            if (!seen[String(b.id)]) {
+              seen[String(b.id)] = true;
+              state.searchResults.push(b);
+              if (isPublicDomainBook(b, null)) found.push(b);
+            }
+          });
+          state.searchPage = page;
+        }
+        setStatus("Encontradas " + found.length + " obras de domínio público.");
+      } catch (e) {
+        setStatus("Erro ao buscar domínio público: " + e.message);
+      } finally {
+        state.searchLoading = false;
+        renderAll();
+      }
+    }
+
     function renderAll() {
       tabAll.className = "mec-tab" + (state.activeTab === "all" ? " active" : "");
       tabPd.className = "mec-tab" + (state.activeTab === "pd" ? " active" : "");
+      tabSavedPd.className = "mec-tab" + (state.activeTab === "saved_pd" ? " active" : "");
       tabRentals.className = "mec-tab" + (state.activeTab === "rentals" ? " active" : "");
+      tabSavedPd.textContent = "Públicos Salvos (" + state.savedPublicBooks.length + ")";
       tabRentals.textContent = "Meus Empréstimos (" + state.rentals.length + ")";
 
-      searchBoxEl.style.display = state.activeTab === "rentals" ? "none" : "block";
+      searchBoxEl.style.display = (state.activeTab === "rentals" || state.activeTab === "saved_pd") ? "none" : "block";
       renderRecentChips();
 
       listEl.innerHTML = "";
       pagerEl.innerHTML = "";
+
+      if (state.activeTab === "saved_pd") {
+        if (!state.savedPublicBooks.length) {
+          listEl.appendChild(node("p", { class: "mec-muted" }, "Nenhum livro de domínio público acessado ainda. Ao abrir a sinopse, salvar ou baixar uma obra de domínio público, ela aparece aqui automaticamente."));
+          return;
+        }
+        state.savedPublicBooks.forEach(function (b) {
+          listEl.appendChild(renderBookCard(b, null, false));
+        });
+        return;
+      }
 
       if (state.activeTab === "rentals") {
         if (state.rentalsOffline) {
@@ -1616,21 +1821,49 @@
         return;
       }
 
-      var list = state.searchResults;
+      var list = state.searchResults.slice();
       if (state.activeTab === "pd") {
         list = list.filter(function (b) { return isPublicDomainBook(b, null); });
       }
+      var qLower = (state.searchQuery || "").toLowerCase();
+      if (qLower && state.searchMode === "title") {
+        var titleMatches = list.filter(function (b) { return normalizeTitle(b).toLowerCase().indexOf(qLower) !== -1; });
+        if (titleMatches.length) list = titleMatches;
+      } else if (qLower && state.searchMode === "author") {
+        var authorMatches = list.filter(function (b) { return normalizeAuthor(b).toLowerCase().indexOf(qLower) !== -1; });
+        if (authorMatches.length) list = authorMatches;
+      }
+      if (state.sortBy === "title") {
+        list.sort(function (a, b) { return normalizeTitle(a).localeCompare(normalizeTitle(b), "pt-BR"); });
+      } else if (state.sortBy === "author") {
+        list.sort(function (a, b) { return normalizeAuthor(a).localeCompare(normalizeAuthor(b), "pt-BR"); });
+      }
+
       if (!list.length) {
-        listEl.appendChild(node("p", { class: "mec-muted" },
+        var emptyWrap = node("div");
+        emptyWrap.appendChild(node("p", { class: "mec-muted" },
           state.activeTab === "pd" && state.searchResults.length
-            ? "Nenhuma obra de domínio público nesta página. Avance de página ou pesquise outro termo."
+            ? "Nenhuma obra de domínio público carregada ainda."
             : "Nenhum livro encontrado."
         ));
+        if (state.activeTab === "pd") {
+          var scanBtn = node("button", { type: "button", class: "mec-btn sm" }, "Buscar mais obras de Domínio Público");
+          scanBtn.disabled = state.busy;
+          scanBtn.addEventListener("click", scanMorePublicDomain);
+          emptyWrap.appendChild(scanBtn);
+        }
+        listEl.appendChild(emptyWrap);
       } else {
         list.forEach(function (b) {
           var rental = state.rentals.find(function (r) { return getRentalBookId(r) === String(b.id); });
           listEl.appendChild(renderBookCard(b, rental, false));
         });
+        if (state.activeTab === "pd") {
+          var morePdBtn = node("button", { type: "button", class: "mec-btn sec sm" }, "Carregar mais Domínio Público");
+          morePdBtn.disabled = state.busy;
+          morePdBtn.addEventListener("click", scanMorePublicDomain);
+          pagerEl.appendChild(morePdBtn);
+        }
       }
 
       if (state.searchPage > 1) {
@@ -1651,7 +1884,16 @@
 
     tabAll.addEventListener("click", function () { state.activeTab = "all"; renderAll(); });
     tabPd.addEventListener("click", function () { state.activeTab = "pd"; renderAll(); });
+    tabSavedPd.addEventListener("click", function () { state.activeTab = "saved_pd"; renderAll(); });
     tabRentals.addEventListener("click", function () { state.activeTab = "rentals"; renderAll(); });
+    searchModeSel.addEventListener("change", function () {
+      state.searchMode = searchModeSel.value;
+      renderAll();
+    });
+    sortSel.addEventListener("change", function () {
+      state.sortBy = sortSel.value;
+      renderAll();
+    });
 
     cancelBtn.addEventListener("click", function () {
       state.cancelRequested = true;
@@ -1706,7 +1948,12 @@
     });
 
     await loadConfig();
-    await loadMeAndRentals();
-    await runSearch(1);
+    await loadPublicBooksList();
+    renderAll();
+    loadMeAndRentals().then(function () {
+      return runSearch(1);
+    }).then(function () {
+      refreshSdFilesList().then(renderAll);
+    });
   });
 })();
