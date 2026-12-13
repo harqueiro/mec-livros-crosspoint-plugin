@@ -103,13 +103,16 @@
     if (!item) return "";
     var nested = item.book || item.livro || item.work || null;
     var c = item.cover || item.coverUrl || item.cover_url || item.coverImage || item.cover_image ||
-      item.imageUrl || item.image_url || item.thumbnail || item.thumb || item.image ||
-      item.capa || item.capaUrl || item.capa_url || "";
+      item.coverPath || item.cover_path || item.thumbnailUrl || item.thumbnail_url || item.smallThumbnail ||
+      item.imageUrl || item.image_url || item.thumbnail || item.thumb || item.image || item.img ||
+      item.poster || item.capa || item.capaUrl || item.capa_url || "";
     if (!c && nested) c = getBookCover(nested);
     if (!c && item.metadata) {
-      c = item.metadata.cover || item.metadata.coverUrl || item.metadata.image || "";
+      c = item.metadata.cover || item.metadata.coverUrl || item.metadata.cover_url || item.metadata.image || "";
     }
-    if (!c && item.images && typeof item.images === "object") {
+    if (!c && Array.isArray(item.images) && item.images.length) {
+      c = item.images[0];
+    } else if (!c && item.images && typeof item.images === "object") {
       c = item.images.cover || item.images.medium || item.images.small || item.images.large || "";
     }
     if (!c && Array.isArray(item.links)) {
@@ -118,8 +121,25 @@
       });
       if (covLink) c = covLink.href || "";
     }
-    if (c && typeof c === "object") c = c.url || c.href || c.src || "";
+    if (c && typeof c === "object") c = c.url || c.href || c.src || c.path || "";
     c = String(c || "").trim();
+    if (!c) {
+      var scanObjs = [item, nested, item.metadata].filter(Boolean);
+      for (var si = 0; si < scanObjs.length && !c; si++) {
+        var obj = scanObjs[si];
+        var keys = Object.keys(obj);
+        for (var ki = 0; ki < keys.length; ki++) {
+          var k = keys[ki];
+          var val = obj[k];
+          if (typeof val === "string" && val.length > 3 && val.length < 600) {
+            if (/\.(jpe?g|png|webp|gif)(\?|$)/i.test(val) || (/cover|capa|thumb|imagem/i.test(k) && /^(\/|https?:)/i.test(val))) {
+              c = val.trim();
+              break;
+            }
+          }
+        }
+      }
+    }
     if (!c) return "";
     if (/^https?:\/\//i.test(c) || c.indexOf("data:") === 0) return c;
     if (c.indexOf("/") === 0) return ORIGIN + c;
@@ -648,6 +668,8 @@
     cfgActions.appendChild(verifyBtn);
     cfgActions.appendChild(clearTokenBtn);
     cfgCard.appendChild(cfgActions);
+    var debugInfoEl = node("div", { class: "mec-muted", style: "margin-top:8px;font-size:11px;word-break:break-all" }, "");
+    cfgCard.appendChild(debugInfoEl);
     wrap.appendChild(cfgCard);
 
     cfgToggleBtn.addEventListener("click", function () {
@@ -1019,7 +1041,9 @@
 
     async function fetchAssetBytes(url) {
       var headers = {};
-      if (state.token) headers["Authorization"] = "Bearer " + state.token;
+      if (state.token && String(url || "").indexOf(ORIGIN) === 0) {
+        headers["Authorization"] = "Bearer " + state.token;
+      }
       if (isTextUrl(url)) {
         try {
           var r = await api.relay("GET", url, headers, "");
@@ -1472,6 +1496,11 @@
         var data = await mecApi("GET", "/api/backend/books/search?query=" + q + "&page=" + state.searchPage + "&limit=" + DEFAULT_PAGE_SIZE, null, true);
         var books = Array.isArray(data) ? data : (data && (data.books || data.items || data.results || data.data)) || [];
         state.searchResults = books;
+        if (books.length) {
+          var sampleBook = books[0];
+          var detectedCov = getBookCover(sampleBook);
+          debugInfoEl.textContent = "Diagnóstico (1º livro): campos=[" + Object.keys(sampleBook || {}).join(", ") + "] | capa=" + (detectedCov || "nenhuma");
+        }
         setStatus(books.length ? ("Exibindo " + books.length + " livros (página " + state.searchPage + ").") : "Nenhum livro encontrado para essa pesquisa.");
       } catch (e) {
         state.searchResults = [];
@@ -1547,7 +1576,10 @@
           }
           var bytes = await fetchAssetBytes(job.url);
           if (bytes && bytes.length > 64) {
-            var mime = (bytes[0] === 0x89 && bytes[1] === 0x50) ? "image/png" : "image/jpeg";
+            var mime = "image/jpeg";
+            if (bytes[0] === 0x89 && bytes[1] === 0x50) mime = "image/png";
+            else if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) mime = "image/gif";
+            else if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) mime = "image/webp";
             var bUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
             coverBlobCache[job.url] = bUrl;
             job.img.src = bUrl;
@@ -1595,16 +1627,16 @@
       });
       var initials = title.split(/\s+/).slice(0, 2).map(function (w) { return w[0] || ""; }).join("").toUpperCase() || "ML";
       if (coverUrl) {
+        var initialSrc = coverBlobCache[coverUrl] || coverUrl;
         var img = node("img", {
-          src: coverUrl,
+          src: initialSrc,
           alt: title,
           referrerpolicy: "no-referrer",
-          loading: "lazy",
           style: "width:100%;height:100%;object-fit:cover;display:block"
         });
-        var triedProxy = false;
+        var triedProxy = !!coverBlobCache[coverUrl];
         img.onerror = function () {
-          if (!triedProxy && !state.busy && state.token) {
+          if (!triedProxy && !state.busy) {
             triedProxy = true;
             queueCoverProxy(coverUrl, img, coverBox, initials);
           } else {
