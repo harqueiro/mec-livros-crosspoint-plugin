@@ -17,7 +17,7 @@ MEC Livros — CrossPoint X4 é um plugin web para o firmware CrossPoint do leit
 
 ● Privacidade e persistência local: a autenticação é feita exclusivamente por cookies de sessão (auth_token e refresh_token opcional) gravados localmente no cartão SD e em backup no navegador, sem nunca solicitar senha gov.br, CPF ou 2FA.
 
-⚠️ Login manual via cookies: cookies protegidos (HttpOnly) não podem ser capturados automaticamente pelo plugin por segurança do navegador; nunca informe senha gov.br, CPF ou código 2FA no plugin.
+# ⚠️ Login manual via cookies: cookies protegidos (HttpOnly) não podem ser capturados automaticamente pelo plugin por segurança do navegador; nunca informe senha gov.br, CPF ou código 2FA no plugin.
 
 
 # COMO INSTALAR
