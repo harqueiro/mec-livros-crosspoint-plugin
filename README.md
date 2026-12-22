@@ -1,7 +1,7 @@
 # MEC Livros Crosspoint Plugin
 MEC Livros — CrossPoint X4 é um plugin web para o firmware CrossPoint do leitor Xteink X4 que permite pesquisar o acervo da biblioteca digital MEC Livros, gerenciar empréstimos e baixar livros em EPUB diretamente para o cartão SD do aparelho pelo navegador (em File Transfer → Plugins).
 
-Principais funcionalidades
+# Principais funcionalidades
 
 ● EPUB completo para livros emprestados: baixa a obra integral quando há um empréstimo ativo na conta, com opção de emprestar, renovar e devolver diretamente pela interface do plugin.
 
@@ -20,7 +20,7 @@ Principais funcionalidades
 ⚠️ Login manual via cookies: cookies protegidos (HttpOnly) não podem ser capturados automaticamente pelo plugin por segurança do navegador; nunca informe senha gov.br, CPF ou código 2FA no plugin.
 
 
-COMO INSTALAR
+# COMO INSTALAR
 
 Baixe e extraia o ZIP: descompacte o arquivo MEC-Livros-CrossPoint-X4.zip e confirme que a pasta mec-livros contém diretamente os arquivos manifest.json e plugin.js (sem subpasta duplicada).
 
@@ -38,8 +38,9 @@ Abra as Ferramentas do Desenvolvedor (F12) → Application (ou Armazenamento) �
 
 Copie o valor de auth_token (e opcionalmente refresh_token para renovação automática) e cole na engrenagem Configurações do plugin no CrossPoint, clicando em Salvar.
 
-Limitações
+# Limitações
 Funciona apenas pela interface web (File Transfer): como o MEC Livros entrega capítulos separados (Readium WebPub) em vez de um .epub pronto, o CrossPoint não consegue montar o livro diretamente na tela do X4 sem um servidor intermediário; por isso, a busca e o download acontecem pelo navegador enquanto o X4 está em File Transfer.
 
 Limite de 1 empréstimo ativo: a plataforma MEC Livros permite apenas um livro emprestado por vez na conta (ao emprestar outro, o plugin pergunta se você deseja devolver o anterior).
+
 Limite de 4 empréstimos por mês.
