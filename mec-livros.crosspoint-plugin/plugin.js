@@ -498,6 +498,8 @@
       refreshToken: "",
       destDir: "/Books",
       protectLoan: true,
+      autoCleanupLoans: true,
+      localLoans: [],
       optimizeX4: true,
       stripFonts: true,
       user: null,
@@ -649,6 +651,7 @@
     fontCheck.checked = true;
     fontLabel.appendChild(fontCheck);
     fontLabel.appendChild(node("span", null, "Remover fontes embutidas (download mais rápido, usa fonte do X4)"));
+
 
     var saveBtn = node("button", { type: "button", class: "mec-btn" }, "Salvar");
     var verifyBtn = node("button", { type: "button", class: "mec-btn sec" }, "Verificar conta");
@@ -807,6 +810,122 @@
       } catch (e) {
         return [];
       }
+    }
+
+    var LS_LOANS_KEY = "mec_livros_local_loans_v1";
+
+    async function saveLocalLoans() {
+      try {
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem(LS_LOANS_KEY, JSON.stringify(state.localLoans));
+        }
+      } catch (e) {}
+      try {
+        await api.writeFile(api.dir + "/local_loans.json", b64EncodeStr(JSON.stringify(state.localLoans)));
+      } catch (e2) {}
+    }
+
+    async function loadLocalLoans() {
+      var list = null;
+      try {
+        var res = await fetch("/download?path=" + encodeURIComponent(api.dir + "/local_loans.json"));
+        if (res.ok) list = await res.json();
+      } catch (e) {}
+      if (!Array.isArray(list)) {
+        try {
+          if (typeof localStorage !== "undefined") {
+            var raw = localStorage.getItem(LS_LOANS_KEY);
+            if (raw) list = JSON.parse(raw);
+          }
+        } catch (e2) {}
+      }
+      state.localLoans = Array.isArray(list) ? list : [];
+    }
+
+    async function recordLocalLoan(bookId, rental, title, author, savedPath, expiresSec) {
+      if (!savedPath) return;
+      var entry = {
+        bookId: String(bookId || ""),
+        rentalId: rental ? getRentalId(rental) : "",
+        title: title || "",
+        author: author || "",
+        path: savedPath,
+        expiresSec: expiresSec || null,
+        savedAt: Date.now()
+      };
+      state.localLoans = [entry].concat(
+        state.localLoans.filter(function (it) {
+          return it.path !== savedPath && (!entry.bookId || String(it.bookId) !== entry.bookId);
+        })
+      );
+      await saveLocalLoans();
+    }
+
+    async function deleteLocalLoanCopy(entry) {
+      if (!entry || !entry.path) return;
+      await deleteSdPath(entry.path);
+      await deleteSdPath(entry.path + ".key");
+      await deleteSdPath(entry.path + ".key.json");
+    }
+
+    async function removeLocalLoanByBookOrRental(bookId, rentalId) {
+      var bId = String(bookId || "");
+      var rId = String(rentalId || "");
+      var toRemove = state.localLoans.filter(function (it) {
+        return (bId && String(it.bookId) === bId) || (rId && String(it.rentalId) === rId);
+      });
+      if (!toRemove.length) return 0;
+      for (var i = 0; i < toRemove.length; i++) {
+        await deleteLocalLoanCopy(toRemove[i]);
+      }
+      state.localLoans = state.localLoans.filter(function (it) {
+        return toRemove.indexOf(it) === -1;
+      });
+      await saveLocalLoans();
+      await refreshSdFilesList();
+      return toRemove.length;
+    }
+
+    async function cleanupExpiredOrReturnedLoans(onlineSyncOk) {
+      if (!state.localLoans.length) return 0;
+      var nowSec = Math.floor(Date.now() / 1000);
+      var kept = [];
+      var removed = [];
+
+      for (var i = 0; i < state.localLoans.length; i++) {
+        var it = state.localLoans[i];
+        var expired = it.expiresSec && it.expiresSec <= nowSec;
+        var activeMatch = state.rentals.find(function (r) {
+          return (it.bookId && getRentalBookId(r) === String(it.bookId)) ||
+                 (it.rentalId && getRentalId(r) === String(it.rentalId));
+        });
+        if (activeMatch) {
+          var freshExp = getRentalExpiresSec(activeMatch);
+          if (freshExp) {
+            it.expiresSec = freshExp;
+            expired = freshExp <= nowSec;
+          }
+        }
+        var shouldRemove = expired || (onlineSyncOk && !activeMatch);
+        if (shouldRemove) {
+          removed.push(it);
+        } else {
+          kept.push(it);
+        }
+      }
+
+      if (!removed.length) {
+        await saveLocalLoans();
+        return 0;
+      }
+      for (var j = 0; j < removed.length; j++) {
+        await deleteLocalLoanCopy(removed[j]);
+      }
+      state.localLoans = kept;
+      await saveLocalLoans();
+      await refreshSdFilesList();
+      setStatus(removed.length + " cópia(s) de empréstimo expirado/devolvido removida(s) do X4.");
+      return removed.length;
     }
 
     var LS_PUB_KEY = "mec_livros_pub_v1";
@@ -1410,6 +1529,9 @@
           }
         }
 
+        if (mode === "loan") {
+          await recordLocalLoan(bookId, activeRental, title, author, savedPath, expiresSec);
+        }
         if (confirmedPd || mode === "public_domain") {
           await recordPublicBookAccess(book, savedPath);
         }
@@ -1469,11 +1591,13 @@
         state.rentals = fresh;
         state.rentalsOffline = false;
         await saveRentalsCache(fresh);
+        await cleanupExpiredOrReturnedLoans(true);
       } catch (e2) {
         state.rentalsOffline = true;
         if (!state.rentals.length) {
           state.rentals = await loadRentalsCache();
         }
+        await cleanupExpiredOrReturnedLoans(false);
       }
       renderAll();
     }
@@ -1531,6 +1655,7 @@
         if (!ok) return;
         setStatus("Devolvendo empréstimo anterior...", 10);
         await mecApi("POST", "/api/backend/rentals/" + encodeURIComponent(getRentalId(otherActive)) + "/return", {}, true);
+        await removeLocalLoanByBookOrRental(getRentalBookId(otherActive), getRentalId(otherActive));
       }
 
       setStatus("Realizando empréstimo...", 15);
@@ -1739,8 +1864,9 @@
             try {
               setStatus("Devolvendo livro...", 20);
               await mecApi("POST", "/api/backend/rentals/" + encodeURIComponent(rentalId) + "/return", {}, true);
+              var delCount = await removeLocalLoanByBookOrRental(getRentalBookId(rental), rentalId);
               await loadMeAndRentals();
-              setStatus("Livro devolvido.");
+              setStatus(delCount ? "Livro devolvido e cópia removida do X4." : "Livro devolvido.");
             } catch (e) { setStatus("Falha ao devolver: " + e.message); }
           });
           actions.appendChild(extBtn);
@@ -1981,6 +2107,7 @@
 
     await loadConfig();
     await loadPublicBooksList();
+    await loadLocalLoans();
     renderAll();
     loadMeAndRentals().then(function () {
       return runSearch(1);
