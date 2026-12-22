@@ -42,4 +42,4 @@ Limitações
 Funciona apenas pela interface web (File Transfer): como o MEC Livros entrega capítulos separados (Readium WebPub) em vez de um .epub pronto, o CrossPoint não consegue montar o livro diretamente na tela do X4 sem um servidor intermediário; por isso, a busca e o download acontecem pelo navegador enquanto o X4 está em File Transfer.
 
 Limite de 1 empréstimo ativo: a plataforma MEC Livros permite apenas um livro emprestado por vez na conta (ao emprestar outro, o plugin pergunta se você deseja devolver o anterior).
-Limite de 4 empréstimos por mês 
+Limite de 4 empréstimos por mês.
