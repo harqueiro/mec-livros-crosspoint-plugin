@@ -20,7 +20,7 @@ MEC Livros — CrossPoint X4 é um plugin web para o firmware CrossPoint do leit
 # ⚠️ Login manual via cookies: cookies protegidos (HttpOnly) não podem ser capturados automaticamente pelo plugin por segurança do navegador; nunca informe senha gov.br, CPF ou código 2FA no plugin.
 
 
-# COMO INSTALAR
+# Como instalar
 
 Baixe e extraia o ZIP: descompacte o arquivo MEC-Livros-CrossPoint-X4.zip e confirme que a pasta mec-livros contém diretamente os arquivos manifest.json e plugin.js (sem subpasta duplicada).
 
